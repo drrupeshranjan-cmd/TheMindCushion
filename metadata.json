@@ -1,0 +1,9 @@
+{
+  "name": "The Mind Cushion",
+  "description": "Premium Clinical Psychology, Neuropsychology, Psychological Assessment, Psychotherapy, Biofeedback, Child Guidance, Research & Training Centre.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

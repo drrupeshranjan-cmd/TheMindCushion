@@ -1,0 +1,44 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-brand-teal: #0F766E;
+  --color-brand-sage: #A8C3A0;
+  --color-brand-cream: #FAFAF7;
+  --color-brand-gold: #C6A15B;
+  --color-brand-charcoal: #2D3748;
+}
+
+body {
+  background-color: #FAFAF7; /* Warm White background */
+  color: #2D3748; /* Charcoal text */
+  font-family: 'Inter', sans-serif;
+  overflow-x: hidden;
+}
+
+/* Custom smooth transitions and typography helper classes */
+.font-serif-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #FAFAF7;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #A8C3A0;
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #0F766E;
+}
