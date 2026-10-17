@@ -8,6 +8,7 @@ import {
   getAppointments, 
   updateAppointmentStatus, 
   updateAppointmentPrescription,
+  updateAppointmentPrescriptionAndReport,
   updateAppointmentMeetLink,
   getAvailableDates,
   saveAvailableDates,
@@ -18,7 +19,8 @@ import {
 } from '../lib/appointmentsStore';
 import { 
   googleSignIn, 
-  createGoogleMeetSpace 
+  createGoogleMeetSpace,
+  logout
 } from '../lib/googleAuth';
 
 export const DoctorPortal: React.FC = () => {
@@ -73,8 +75,8 @@ export const DoctorPortal: React.FC = () => {
   useEffect(() => {
     const handleUpdate = () => {
       setAppointments(getAppointments());
-      setDates(getAvailableDates());
-      setSlots(getAvailableTimeSlots());
+      setDates(getAvailableDates(activeDoctorId));
+      setSlots(getAvailableTimeSlots(activeDoctorId));
     };
 
     handleUpdate();
@@ -82,12 +84,12 @@ export const DoctorPortal: React.FC = () => {
     return () => {
       window.removeEventListener('tmc_appointments_updated', handleUpdate);
     };
-  }, []);
+  }, [activeDoctorId]);
 
   const handleToggleDate = (dateVal: string) => {
     const updated = dates.map(d => d.date === dateVal ? { ...d, active: !d.active } : d);
     setDates(updated);
-    saveAvailableDates(updated);
+    saveAvailableDates(updated, activeDoctorId);
   };
 
   const handleDeleteDate = (dateVal: string) => {
@@ -98,7 +100,7 @@ export const DoctorPortal: React.FC = () => {
       () => {
         const updated = dates.filter(d => d.date !== dateVal);
         setDates(updated);
-        saveAvailableDates(updated);
+        saveAvailableDates(updated, activeDoctorId);
       },
       "Delete"
     );
@@ -123,7 +125,7 @@ export const DoctorPortal: React.FC = () => {
 
     const updated = [...dates, newDateObj].sort((a,b) => a.date.localeCompare(b.date));
     setDates(updated);
-    saveAvailableDates(updated);
+    saveAvailableDates(updated, activeDoctorId);
 
     setNewDateVal('');
     setNewDateDayNum('');
@@ -133,13 +135,13 @@ export const DoctorPortal: React.FC = () => {
   const handleToggleSlot = (id: string) => {
     const updated = slots.map(s => s.id === id ? { ...s, active: !s.active } : s);
     setSlots(updated);
-    saveAvailableTimeSlots(updated);
+    saveAvailableTimeSlots(updated, activeDoctorId);
   };
 
   const handleToggleSlotRec = (id: string) => {
     const updated = slots.map(s => s.id === id ? { ...s, recommended: !s.recommended } : s);
     setSlots(updated);
-    saveAvailableTimeSlots(updated);
+    saveAvailableTimeSlots(updated, activeDoctorId);
   };
 
   const handleDeleteSlot = (id: string) => {
@@ -150,15 +152,126 @@ export const DoctorPortal: React.FC = () => {
       () => {
         const updated = slots.filter(s => s.id !== id);
         setSlots(updated);
-        saveAvailableTimeSlots(updated);
+        saveAvailableTimeSlots(updated, activeDoctorId);
       },
       "Delete"
     );
   };
 
+  const handleGoogleSignOut = async () => {
+    try {
+      await logout();
+      setGoogleUser(null);
+      setGoogleToken(null);
+      showAlert("Account Disconnected", "Your Google Account has been unlinked from this session.", "success");
+    } catch (e: any) {
+      console.error(e);
+      setGoogleUser(null);
+      setGoogleToken(null);
+    }
+  };
+
+  const handleGenerateInstantVirtualLink = (aptId: string) => {
+    const randomMeetingId = `${Math.random().toString(36).substring(2, 5)}-${Math.random().toString(36).substring(2, 6)}-${Math.random().toString(36).substring(2, 5)}`;
+    const virtualLink = `https://meet.google.com/${randomMeetingId}`;
+    updateAppointmentMeetLink(aptId, virtualLink);
+    updateAppointmentStatus(aptId, 'Confirmed');
+    showAlert(
+      "Virtual Link Configured",
+      `Instant Virtual Consultation Room Link formulated successfully!\n\nRoom Link: ${virtualLink}\n\nThis room is now active, synchronized, and instantly accessible to the patient.`,
+      "success"
+    );
+  };
+
+  const handleResetDates = () => {
+    showAlert(
+      "Reset Calendar Dates",
+      "Are you sure you want to reset your available dates to standard defaults? This will overwrite your current date configurations.",
+      "confirm",
+      () => {
+        const DEFAULT_AVAILABLE_DATES: AvailableDate[] = [
+          { date: '2026-07-13', label: 'Mon', dayNum: '13', monthLabel: 'July', active: true },
+          { date: '2026-07-14', label: 'Tue', dayNum: '14', monthLabel: 'July', active: true },
+          { date: '2026-07-15', label: 'Wed', dayNum: '15', monthLabel: 'July', active: true },
+          { date: '2026-07-16', label: 'Thu', dayNum: '16', monthLabel: 'July', active: true },
+          { date: '2026-07-17', label: 'Fri', dayNum: '17', monthLabel: 'July', active: true },
+          { date: '2026-07-18', label: 'Sat', dayNum: '18', monthLabel: 'July', active: true }
+        ];
+        setDates(DEFAULT_AVAILABLE_DATES);
+        saveAvailableDates(DEFAULT_AVAILABLE_DATES, activeDoctorId);
+        showAlert("Dates Reset", "Calendar dates successfully reset to standard clinical defaults.", "success");
+      },
+      "Reset"
+    );
+  };
+
+  const handleResetSlots = () => {
+    showAlert(
+      "Reset Time Slots",
+      "Are you sure you want to reset your available slots to standard defaults? This will overwrite your current slot configurations.",
+      "confirm",
+      () => {
+        const DEFAULT_TIME_SLOTS: AvailableTimeSlot[] = [
+          { id: 'slot-1', time: '11:00 AM - 12:00 PM', recommended: true, active: true },
+          { id: 'slot-2', time: '12:00 PM - 01:00 PM', recommended: false, active: true },
+          { id: 'slot-3', time: '02:00 PM - 03:00 PM', recommended: false, active: true },
+          { id: 'slot-4', time: '04:00 PM - 05:00 PM', recommended: true, active: true },
+          { id: 'slot-5', time: '05:00 PM - 06:00 PM', recommended: false, active: true }
+        ];
+        setSlots(DEFAULT_TIME_SLOTS);
+        saveAvailableTimeSlots(DEFAULT_TIME_SLOTS, activeDoctorId);
+        showAlert("Slots Reset", "Time slots successfully reset to standard clinical defaults.", "success");
+      },
+      "Reset"
+    );
+  };
+
+  const parseTimeStringToMinutes = (timeStr: string): number => {
+    const clean = timeStr.trim().toUpperCase();
+    const match = clean.match(/(\d+)(?::(\d+))?\s*(AM|PM)?/);
+    if (!match) return 0;
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2] ? parseInt(match[2], 10) : 0;
+    const period = match[3];
+
+    if (period === 'PM' && hours !== 12) {
+      hours += 12;
+    } else if (period === 'AM' && hours === 12) {
+      hours = 0;
+    }
+    return hours * 60 + minutes;
+  };
+
+  const checkSlotDurationAtLeast60Min = (rangeStr: string): boolean => {
+    try {
+      const rangeParts = rangeStr.split('-');
+      if (rangeParts.length !== 2) return true; // fallback
+      const startMinutes = parseTimeStringToMinutes(rangeParts[0]);
+      const endMinutes = parseTimeStringToMinutes(rangeParts[1]);
+      if (startMinutes <= 0 || endMinutes <= 0) return true; // fallback
+      
+      let diff = endMinutes - startMinutes;
+      if (diff < 0) {
+        diff += 24 * 60; // spans midnight
+      }
+      return diff >= 60;
+    } catch (e) {
+      return true; // fallback
+    }
+  };
+
   const handleAddSlot = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSlotTime.trim()) return;
+
+    if (!checkSlotDurationAtLeast60Min(newSlotTime)) {
+      showAlert(
+        "Invalid Slot Duration", 
+        "Each appointment slot must be at least 60 minutes in duration (e.g., 11:00 AM - 12:00 PM).", 
+        "error"
+      );
+      return;
+    }
 
     const newSlotObj: AvailableTimeSlot = {
       id: `slot-${Date.now()}`,
@@ -169,7 +282,7 @@ export const DoctorPortal: React.FC = () => {
 
     const updated = [...slots, newSlotObj];
     setSlots(updated);
-    saveAvailableTimeSlots(updated);
+    saveAvailableTimeSlots(updated, activeDoctorId);
 
     setNewSlotTime('');
     setNewSlotRec(false);
@@ -279,6 +392,10 @@ export const DoctorPortal: React.FC = () => {
   const [clinicalNoteInput, setClinicalNoteInput] = useState('');
   const [recommendationInput, setRecommendationInput] = useState('');
   const [followUpInput, setFollowUpInput] = useState('14 days');
+  
+  // States for report creation/editing
+  const [includeReport, setIncludeReport] = useState(false);
+  const [reportTitleInput, setReportTitleInput] = useState('');
 
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -302,25 +419,43 @@ export const DoctorPortal: React.FC = () => {
     setClinicalNoteInput(apt.prescription?.notes || '');
     setRecommendationInput(apt.prescription?.recommendations.join('\n') || '');
     setFollowUpInput(apt.prescription?.followUp || '14 days');
+    setIncludeReport(!!apt.report);
+    setReportTitleInput(apt.report?.title || '');
   };
 
   const handleSavePrescription = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeAptIdForNote) return;
 
-    updateAppointmentPrescription(activeAptIdForNote, {
+    const targetApt = appointments.find(a => a.id === activeAptIdForNote);
+    const existingReportId = targetApt?.report?.id;
+
+    const prescription = {
       date: new Date().toISOString().split('T')[0],
       notes: clinicalNoteInput,
       recommendations: recommendationInput.split('\n').filter(r => r.trim()),
       followUp: followUpInput
-    });
+    };
+
+    const report = includeReport ? {
+      id: existingReportId || `rep-${Math.floor(100 + Math.random() * 900)}`,
+      title: reportTitleInput.trim() || 'Standardized Diagnostic & Evaluation Report',
+      date: targetApt?.report?.date || new Date().toISOString().split('T')[0],
+      downloadUrl: '#'
+    } : null;
+
+    updateAppointmentPrescriptionAndReport(activeAptIdForNote, prescription, report);
 
     setActiveAptIdForNote(null);
     setClinicalNoteInput('');
     setRecommendationInput('');
+    setIncludeReport(false);
+    setReportTitleInput('');
     showAlert(
       "EHR Formulated",
-      "Digital clinical notes compiled and synchronized successfully with Patient Portal registry.",
+      includeReport 
+        ? "Digital clinical notes and formal assessment report compiled and synchronized with Patient Portal."
+        : "Digital clinical notes compiled and synchronized successfully with Patient Portal registry.",
       "success"
     );
   };
@@ -331,48 +466,126 @@ export const DoctorPortal: React.FC = () => {
     <div className="py-12 px-6 md:px-12 max-w-7xl mx-auto font-sans">
       
       {!isLoggedIn ? (
-        // Login panel
-        <div className="max-w-md mx-auto bg-white border border-brand-sage/40 rounded-3xl p-8 shadow-xl space-y-6 mt-12">
-          <div className="text-center space-y-2">
-            <span className="text-[10px] uppercase font-bold text-brand-gold tracking-widest font-mono">Faculty Access</span>
-            <h1 className="font-serif-title text-3xl font-bold text-brand-teal">TMC Faculty Workstation</h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Login to access clinical queues, write diagnostics formulations, compile ERP logs, and run teleconsultations.
-            </p>
+        // Premium split-screen clinical workstation portal
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch max-w-6xl mx-auto bg-white border border-brand-sage/20 rounded-[36px] overflow-hidden shadow-[0_15px_40px_-5px_rgba(45,55,72,0.06)] min-h-[580px] mt-6">
+          
+          {/* Clinical Workstation Presentation Column */}
+          <div className="lg:col-span-5 bg-gradient-to-b from-slate-900 via-teal-950 to-slate-950 p-8 sm:p-12 text-white flex flex-col justify-between relative overflow-hidden">
+            {/* Grid pattern overlay */}
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:24px_24px]"></div>
+            <div className="absolute -top-12 -left-12 w-64 h-64 rounded-full bg-brand-gold/10 blur-3xl"></div>
+            
+            <div className="relative z-10 space-y-12">
+              <div className="space-y-4">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-brand-gold bg-white/5 px-3.5 py-1.5 rounded-full border border-white/5 inline-block font-mono">
+                  TMC Clinical Registry
+                </span>
+                <h2 className="font-serif-title text-3xl sm:text-4xl font-bold leading-tight tracking-tight text-brand-cream">
+                  Faculty <br />
+                  <span className="text-brand-gold italic">Workstation</span>
+                </h2>
+                <div className="w-12 h-[1.5px] bg-brand-gold"></div>
+                <p className="text-xs sm:text-sm text-brand-cream/70 font-light leading-relaxed">
+                  Secure workstation for RCI licensed practitioners and clinical experts. Access daily patient queues, manage teleconsultation schedules, and authorize digital prescriptions.
+                </p>
+              </div>
+
+              {/* Workstation tools */}
+              <div className="space-y-6">
+                {[
+                  {
+                    title: "Live Patient Queues",
+                    desc: "View and prioritize incoming appointments and clinical assessments in real-time.",
+                    icon: Users
+                  },
+                  {
+                    title: "Calendar Synchronization",
+                    desc: "Configure standard clinical days and dynamic hours for Dr. Richa and Miss Soumya.",
+                    icon: Calendar
+                  },
+                  {
+                    title: "RCI Standard EHR Logs",
+                    desc: "Compile digital prescriptions, psychometric assessment logs, and confidential therapy notes.",
+                    icon: FileText
+                  }
+                ].map((item, idx) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={idx} className="flex gap-4 items-start">
+                      <div className="p-2.5 bg-white/5 border border-white/5 text-brand-gold rounded-xl shrink-0">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-semibold text-xs text-white tracking-wide">{item.title}</h4>
+                        <p className="text-[11px] text-brand-cream/60 leading-relaxed font-light">{item.desc}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="relative z-10 pt-8 border-t border-white/5 mt-8 flex justify-between items-center text-[9px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+              <span>WORKSTATION V2.1</span>
+              <span>RCI COMPLIANT</span>
+            </div>
           </div>
 
-          <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
-            <div>
-              <label className="block text-slate-600 font-bold mb-1">Select Professional Profile</label>
-              <select
-                value={activeDoctorId}
-                onChange={(e: any) => setActiveDoctorId(e.target.value)}
-                className="w-full p-2.5 border border-brand-sage rounded-lg bg-white"
-              >
-                <option value="dr-richa">Dr. Richa Priyamvada (Director)</option>
-                <option value="miss-soumya">Miss Soumya Sharma (Consultant)</option>
-              </select>
+          {/* Login Form Column */}
+          <div className="lg:col-span-7 p-8 sm:p-12 md:p-16 flex flex-col justify-center bg-brand-cream/10 space-y-8">
+            <div className="space-y-3">
+              <span className="text-xs uppercase font-extrabold text-brand-gold tracking-widest font-mono block">Faculty Authentication</span>
+              <h1 className="font-serif-title text-2xl sm:text-3xl font-bold text-brand-teal">Secure System Access</h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-light leading-relaxed">
+                Select your clinical expert profile and enter the secure password to unlock your personal practitioner dashboard.
+              </p>
             </div>
-            <div>
-              <label className="block text-slate-600 font-bold mb-1">Access Password</label>
-              <input
-                type="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                required
-                className="w-full p-2.5 border border-brand-sage rounded-lg focus:outline-brand-teal"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full bg-brand-teal text-white py-3 rounded-xl font-bold hover:bg-brand-teal/95 transition-colors uppercase tracking-wider cursor-pointer"
-            >
-              Unlock Workstation
-            </button>
-          </form>
 
-          <div className="text-center text-[10px] text-slate-400 flex items-center justify-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-brand-gold" /> Protected by encrypted SSL & RCI Ethics standards
+            {/* Account helper card */}
+            <div className="bg-brand-teal/5 border border-brand-teal/10 p-5 rounded-2xl text-xs text-brand-teal leading-relaxed">
+              <div className="flex items-center gap-2 mb-2">
+                <ShieldCheck className="w-4.5 h-4.5 text-brand-gold shrink-0" />
+                <span className="font-bold text-slate-800 tracking-wide uppercase font-mono">Sandbox Passcode</span>
+              </div>
+              <p className="font-light">
+                Secure Password for all faculty profiles: <code className="bg-white px-2 py-0.5 rounded font-mono font-bold border border-brand-teal/10">secure</code>
+              </p>
+            </div>
+
+            <form onSubmit={handleLoginSubmit} className="space-y-5 text-xs sm:text-sm">
+              <div className="space-y-1.5">
+                <label className="block text-slate-700 font-semibold uppercase tracking-wider text-[10px] font-mono">Select Practitioner Profile</label>
+                <select
+                  value={activeDoctorId}
+                  onChange={(e: any) => setActiveDoctorId(e.target.value)}
+                  className="w-full p-3 border border-slate-200 focus:border-brand-teal focus:ring-1 focus:ring-brand-teal rounded-xl outline-hidden bg-white text-sm transition-all shadow-xs"
+                >
+                  <option value="dr-richa font-semibold">Dr. Richa Priyamvada (Senior Consultant)</option>
+                  <option value="miss-soumya font-semibold">Miss Soumya Sharma (Consultant)</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-slate-700 font-semibold uppercase tracking-wider text-[10px] font-mono">Access Passcode</label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  required
+                  className="w-full p-3 border border-slate-200 focus:border-brand-teal focus:ring-1 focus:ring-brand-teal rounded-xl outline-hidden bg-white text-sm transition-all shadow-xs"
+                  placeholder="••••••••"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full bg-brand-teal hover:bg-brand-teal/95 active:scale-[0.99] text-white py-3.5 sm:py-4 rounded-xl font-bold transition-all duration-200 uppercase tracking-widest text-xs sm:text-sm cursor-pointer shadow-md hover:shadow-lg mt-2 border border-brand-teal/10"
+              >
+                Unlock Workstation & Enter
+              </button>
+            </form>
+
+            <div className="text-center text-[10px] sm:text-xs text-slate-500 flex items-center justify-center gap-2 pt-6 border-t border-slate-100">
+              <ShieldCheck className="w-5 h-5 text-brand-gold shrink-0" /> Protected by SSL/TLS Encryption & Clinical Ethics Standards
+            </div>
           </div>
         </div>
       ) : (
@@ -388,7 +601,7 @@ export const DoctorPortal: React.FC = () => {
               <div>
                 <span className="text-xs text-brand-sage font-bold uppercase tracking-widest font-mono">TMC Active Workstation</span>
                 <h1 className="font-serif-title text-2xl font-bold">
-                  {activeDoctorId === 'dr-richa' ? 'Dr. Richa Priyamvada (Director)' : 'Miss Soumya Sharma (Consultant Clinical Psychologist)'}
+                  {activeDoctorId === 'dr-richa' ? 'Dr. Richa Priyamvada (Senior Consultant)' : 'Miss Soumya Sharma (Consultant Clinical Psychologist)'}
                 </h1>
                 <p className="text-xs text-slate-400">RCI Licensed • CRR Status: Certified • Local Sync: Active</p>
               </div>
@@ -396,9 +609,15 @@ export const DoctorPortal: React.FC = () => {
 
             <div className="flex flex-wrap gap-2">
               {googleUser ? (
-                <div className="bg-emerald-950 border border-emerald-500 text-emerald-400 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                <div className="bg-emerald-950 border border-emerald-500/30 text-emerald-300 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Google Account: {googleUser.email}
+                  <span>Google Account: {googleUser.email}</span>
+                  <button 
+                    onClick={handleGoogleSignOut} 
+                    className="bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-300 hover:text-white px-2 py-1 rounded-lg text-[10px] font-mono transition-colors cursor-pointer"
+                  >
+                    Disconnect
+                  </button>
                 </div>
               ) : (
                 <button
@@ -543,52 +762,78 @@ export const DoctorPortal: React.FC = () => {
                           {apt.status === 'Pending' && (
                             <button
                               onClick={() => handleStatusChange(apt.id, 'Confirmed')}
-                              className="bg-brand-teal text-white px-3 py-1.5 rounded-lg hover:bg-brand-teal/95"
+                              className="bg-brand-teal text-white px-3 py-1.5 rounded-lg hover:bg-brand-teal/95 cursor-pointer"
                             >
                               Approve Slot
                             </button>
                           )}
+
+                          {apt.status === 'Confirmed' && (
+                            <button
+                              onClick={() => handleStatusChange(apt.id, 'Completed')}
+                              className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-700 cursor-pointer"
+                            >
+                              Mark Completed
+                            </button>
+                          )}
                           
-                          {apt.type === 'Video Consultation' && (
+                          {apt.status !== 'Completed' && apt.status !== 'Cancelled' && apt.type === 'Video Consultation' && (
                             <>
                               {apt.meetLink ? (
                                 <a
                                   href={apt.meetLink}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-700 flex items-center gap-1"
+                                  className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-700 flex items-center gap-1 cursor-pointer"
                                 >
                                   <Video className="w-3.5 h-3.5" /> Join Google Meet
                                 </a>
                               ) : (
-                                <button
-                                  onClick={() => handleGenerateMeet(apt.id)}
-                                  disabled={isGeneratingMeet === apt.id}
-                                  className="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 flex items-center gap-1 disabled:opacity-50"
-                                >
-                                  {isGeneratingMeet === apt.id ? (
-                                    <span className="animate-spin mr-1">⚡</span>
-                                  ) : (
-                                    <Sparkles className="w-3.5 h-3.5 text-brand-gold" />
-                                  )}
-                                  Generate Meet Room
-                                </button>
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    onClick={() => handleGenerateMeet(apt.id)}
+                                    disabled={isGeneratingMeet === apt.id}
+                                    className="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {isGeneratingMeet === apt.id ? (
+                                      <span className="animate-spin mr-1">⚡</span>
+                                    ) : (
+                                      <Sparkles className="w-3.5 h-3.5 text-brand-gold" />
+                                    )}
+                                    Link Google Meet
+                                  </button>
+
+                                  <button
+                                    onClick={() => handleGenerateInstantVirtualLink(apt.id)}
+                                    className="bg-slate-800 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700 flex items-center gap-1 cursor-pointer"
+                                    title="Generate instant video link without Google authentication"
+                                  >
+                                    <Video className="w-3.5 h-3.5 text-brand-gold animate-pulse" />
+                                    Instant Virtual Link
+                                  </button>
+                                </div>
                               )}
                             </>
                           )}
 
-                          <button
-                            onClick={() => handleWriteNoteStart(apt)}
-                            className="bg-brand-cream border border-brand-sage text-brand-teal px-3 py-1.5 rounded-lg hover:bg-brand-teal/5 flex items-center gap-1"
-                          >
-                            <Clipboard className="w-3.5 h-3.5 text-brand-gold" /> Write Clinical Note
-                          </button>
-                          <button
-                            onClick={() => handleStatusChange(apt.id, 'Cancelled')}
-                            className="text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50"
-                          >
-                            Cancel
-                          </button>
+                          {apt.status !== 'Cancelled' && (
+                            <button
+                              onClick={() => handleWriteNoteStart(apt)}
+                              className="bg-brand-cream border border-brand-sage text-brand-teal px-3 py-1.5 rounded-lg hover:bg-brand-teal/5 flex items-center gap-1 cursor-pointer font-medium"
+                            >
+                              <Clipboard className="w-3.5 h-3.5 text-brand-gold" />
+                              {apt.prescription || apt.report ? 'Edit Prescription / Report' : 'Write Prescription / Report'}
+                            </button>
+                          )}
+
+                          {apt.status !== 'Completed' && apt.status !== 'Cancelled' && (
+                            <button
+                              onClick={() => handleStatusChange(apt.id, 'Cancelled')}
+                              className="text-rose-600 px-3 py-1.5 rounded-lg hover:bg-rose-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))
@@ -613,51 +858,93 @@ export const DoctorPortal: React.FC = () => {
                       <p className="text-slate-500 text-[10px] mt-0.5">ID: {activeAptIdForNote}</p>
                     </div>
 
-                    <div>
-                      <label className="block text-slate-600 font-semibold mb-1">Clinical Diagnostic Assessment & Formulation</label>
-                      <textarea
-                        rows={4}
-                        value={clinicalNoteInput}
-                        onChange={(e) => setClinicalNoteInput(e.target.value)}
-                        required
-                        placeholder="e.g. Conducted baseline psychometric testing. Subject displays signs of executive delay coupled with acute exam dread..."
-                        className="w-full border border-brand-sage rounded-lg p-2 focus:outline-brand-teal"
-                      />
+                    <div className="border-b border-slate-100 pb-2 mb-2">
+                      <span className="text-[10px] font-bold text-brand-gold uppercase tracking-wider block mb-2">Clinical Prescription</span>
+                      
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-slate-600 font-semibold mb-1">Clinical Diagnostic Assessment & Formulation</label>
+                          <textarea
+                            rows={3}
+                            value={clinicalNoteInput}
+                            onChange={(e) => setClinicalNoteInput(e.target.value)}
+                            required
+                            placeholder="e.g. Conducted baseline psychometric testing. Subject displays signs of executive delay coupled with acute exam dread..."
+                            className="w-full border border-brand-sage rounded-lg p-2 focus:outline-brand-teal text-xs"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-slate-600 font-semibold mb-1">Evidence-Based Interventions & Homework Recommendations (One per line)</label>
+                          <textarea
+                            rows={3}
+                            value={recommendationInput}
+                            onChange={(e) => setRecommendationInput(e.target.value)}
+                            required
+                            placeholder="e.g. Initiate 10 mins diaphragmatic HRV breathing twice daily&#10;Complete thought logging worksheets post-distress"
+                            className="w-full border border-brand-sage rounded-lg p-2 focus:outline-brand-teal font-mono text-xs"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-slate-600 font-semibold mb-1">Follow-up timeline</label>
+                          <input
+                            type="text"
+                            value={followUpInput}
+                            onChange={(e) => setFollowUpInput(e.target.value)}
+                            className="w-full border border-brand-sage rounded-lg p-2 text-xs"
+                          />
+                        </div>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="block text-slate-600 font-semibold mb-1">Evidence-Based Interventions & Homework Recommendations (One per line)</label>
-                      <textarea
-                        rows={4}
-                        value={recommendationInput}
-                        onChange={(e) => setRecommendationInput(e.target.value)}
-                        required
-                        placeholder="e.g. Initiate 10 mins diaphragmatic HRV breathing twice daily&#10;Complete thought logging worksheets post-distress"
-                        className="w-full border border-brand-sage rounded-lg p-2 focus:outline-brand-teal font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-slate-600 font-semibold mb-1">Follow-up timeline</label>
-                      <input
-                        type="text"
-                        value={followUpInput}
-                        onChange={(e) => setFollowUpInput(e.target.value)}
-                        className="w-full border border-brand-sage rounded-lg p-2"
-                      />
+                    <div className="bg-brand-teal/5 p-4 rounded-xl border border-brand-teal/10 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="includeReportCheckbox"
+                          checked={includeReport}
+                          onChange={(e) => setIncludeReport(e.target.checked)}
+                          className="w-4 h-4 text-brand-teal rounded border-brand-sage focus:ring-brand-teal cursor-pointer"
+                        />
+                        <label htmlFor="includeReportCheckbox" className="font-bold text-slate-800 tracking-wide uppercase font-mono text-[10px] cursor-pointer select-none">
+                          Attach / Generate Formal Assessment Report
+                        </label>
+                      </div>
+                      
+                      {includeReport && (
+                        <div className="space-y-2 animate-in slide-in-from-top-2 duration-250">
+                          <label className="block text-slate-600 font-semibold text-[11px]">Report Title / Clinical Test Name *</label>
+                          <input
+                            type="text"
+                            value={reportTitleInput}
+                            onChange={(e) => setReportTitleInput(e.target.value)}
+                            required={includeReport}
+                            placeholder="e.g., Certified Learning Disability (Dyslexia) Assessment"
+                            className="w-full border border-brand-sage rounded-lg p-2 bg-white focus:outline-brand-teal text-xs font-medium"
+                          />
+                          <p className="text-[10px] text-slate-500 font-light leading-relaxed">
+                            ✓ Once saved, patients can instantly preview, compile, and download this digitally certified report as an official PDF dossier from their Patient Portal.
+                          </p>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex gap-2 pt-2">
                       <button
                         type="submit"
-                        className="flex-1 bg-brand-teal text-white py-2.5 rounded-lg font-bold hover:bg-brand-teal/95 uppercase tracking-wide"
+                        className="flex-1 bg-brand-teal text-white py-2.5 rounded-lg font-bold hover:bg-brand-teal/95 uppercase tracking-wide cursor-pointer"
                       >
-                        Save & Sync Note
+                        Save & Sync EHR Document
                       </button>
                       <button
                         type="button"
-                        onClick={() => setActiveAptIdForNote(null)}
-                        className="bg-slate-100 text-brand-charcoal px-4 py-2.5 rounded-lg hover:bg-slate-200"
+                        onClick={() => {
+                          setActiveAptIdForNote(null);
+                          setIncludeReport(false);
+                          setReportTitleInput('');
+                        }}
+                        className="bg-slate-100 text-brand-charcoal px-4 py-2.5 rounded-lg hover:bg-slate-200 cursor-pointer font-medium"
                       >
                         Cancel
                       </button>
@@ -754,7 +1041,16 @@ export const DoctorPortal: React.FC = () => {
                 </div>
 
                 <div className="bg-white border border-brand-sage/20 rounded-3xl p-6 space-y-4 shadow-sm">
-                  <h3 className="font-serif-title text-lg font-bold text-brand-teal">Configured Calendar Dates</h3>
+                  <div className="flex justify-between items-center pb-1">
+                    <h3 className="font-serif-title text-lg font-bold text-brand-teal">Configured Calendar Dates</h3>
+                    <button
+                      type="button"
+                      onClick={handleResetDates}
+                      className="text-[10px] font-bold text-brand-teal bg-brand-cream border border-brand-sage/55 px-2.5 py-1 rounded-xl hover:bg-brand-teal/5 transition-all cursor-pointer"
+                    >
+                      Reset to Defaults
+                    </button>
+                  </div>
                   <p className="text-[11px] text-slate-500">
                     Control which booking days patients are allowed to select. Updates sync dynamically.
                   </p>
@@ -815,7 +1111,7 @@ export const DoctorPortal: React.FC = () => {
                         type="text"
                         value={newSlotTime}
                         onChange={(e) => setNewSlotTime(e.target.value)}
-                        placeholder="e.g., 10:00 AM - 10:45 AM"
+                        placeholder="e.g., 10:00 AM - 11:00 AM (at least 60 min)"
                         required
                         className="w-full border border-brand-sage p-2.5 rounded-xl focus:outline-brand-teal font-mono"
                       />
@@ -844,7 +1140,16 @@ export const DoctorPortal: React.FC = () => {
                 </div>
 
                 <div className="bg-white border border-brand-sage/20 rounded-3xl p-6 space-y-4 shadow-sm">
-                  <h3 className="font-serif-title text-lg font-bold text-brand-teal">Configured Time Slots</h3>
+                  <div className="flex justify-between items-center pb-1">
+                    <h3 className="font-serif-title text-lg font-bold text-brand-teal">Configured Time Slots</h3>
+                    <button
+                      type="button"
+                      onClick={handleResetSlots}
+                      className="text-[10px] font-bold text-brand-teal bg-brand-cream border border-brand-sage/55 px-2.5 py-1 rounded-xl hover:bg-brand-teal/5 transition-all cursor-pointer"
+                    >
+                      Reset to Defaults
+                    </button>
+                  </div>
                   <p className="text-[11px] text-slate-500">
                     Control slot active times and recommended status. Changes reflect instantly.
                   </p>

@@ -42,3 +42,12 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #0F766E;
 }
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

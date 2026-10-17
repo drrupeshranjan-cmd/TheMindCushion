@@ -8,7 +8,7 @@ const INITIAL_APPOINTMENTS: Appointment[] = [
     phone: '+91 91114 55502',
     expertId: 'dr-richa',
     date: '2026-07-15',
-    timeSlot: '11:00 AM - 11:45 AM',
+    timeSlot: '11:00 AM - 12:00 PM',
     status: 'Confirmed',
     type: 'In-Person',
     clinicCategory: 'Neuropsychology & Stroke Rehab',
@@ -26,7 +26,7 @@ const INITIAL_APPOINTMENTS: Appointment[] = [
     phone: '+91 91114 55502',
     expertId: 'miss-soumya',
     date: '2026-06-20',
-    timeSlot: '04:00 PM - 04:45 PM',
+    timeSlot: '04:00 PM - 05:00 PM',
     status: 'Completed',
     type: 'Video Consultation',
     clinicCategory: 'Cognitive Psychotherapy & ERP Suite',
@@ -59,7 +59,7 @@ const INITIAL_APPOINTMENTS: Appointment[] = [
     phone: '+91 91114 99002',
     expertId: 'dr-richa',
     date: '2026-07-11',
-    timeSlot: '02:00 PM - 02:45 PM',
+    timeSlot: '02:00 PM - 03:00 PM',
     status: 'Pending',
     type: 'Video Consultation',
     clinicCategory: 'Neuropsychology & Stroke Rehab',
@@ -76,7 +76,7 @@ const INITIAL_APPOINTMENTS: Appointment[] = [
     phone: '+91 75524 88902',
     expertId: 'dr-richa',
     date: '2026-07-09',
-    timeSlot: '05:00 PM - 05:45 PM',
+    timeSlot: '05:00 PM - 06:00 PM',
     status: 'Completed',
     type: 'In-Person',
     clinicCategory: 'Cognitive Psychotherapy & ERP Suite',
@@ -145,6 +145,26 @@ export function updateAppointmentPrescription(
   saveAppointments(updated);
 }
 
+export function updateAppointmentPrescriptionAndReport(
+  id: string,
+  prescription: Appointment['prescription'],
+  report: Appointment['report'] | null
+): void {
+  const list = getAppointments();
+  const updated = list.map(a => {
+    if (a.id === id) {
+      return {
+        ...a,
+        prescription,
+        report: report || undefined,
+        status: 'Completed' as const
+      };
+    }
+    return a;
+  });
+  saveAppointments(updated);
+}
+
 export function updateAppointmentPayment(
   id: string,
   paymentStatus: 'Unpaid' | 'Paid',
@@ -189,11 +209,11 @@ const DEFAULT_AVAILABLE_DATES: AvailableDate[] = [
 ];
 
 const DEFAULT_TIME_SLOTS: AvailableTimeSlot[] = [
-  { id: 'slot-1', time: '11:00 AM - 11:45 AM', recommended: true, active: true },
-  { id: 'slot-2', time: '12:00 PM - 12:45 PM', recommended: false, active: true },
-  { id: 'slot-3', time: '02:00 PM - 02:45 PM', recommended: false, active: true },
-  { id: 'slot-4', time: '04:00 PM - 04:45 PM', recommended: true, active: true },
-  { id: 'slot-5', time: '05:00 PM - 05:45 PM', recommended: false, active: true }
+  { id: 'slot-1', time: '11:00 AM - 12:00 PM', recommended: true, active: true },
+  { id: 'slot-2', time: '12:00 PM - 01:00 PM', recommended: false, active: true },
+  { id: 'slot-3', time: '02:00 PM - 03:00 PM', recommended: false, active: true },
+  { id: 'slot-4', time: '04:00 PM - 05:00 PM', recommended: true, active: true },
+  { id: 'slot-5', time: '05:00 PM - 06:00 PM', recommended: false, active: true }
 ];
 
 export function getAvailableDates(expertId?: string): AvailableDate[] {

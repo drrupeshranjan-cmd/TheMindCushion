@@ -24,6 +24,8 @@ export interface ExpertProfile {
   awards: string[];
   publications: Publication[];
   memberships: string[];
+  scholarLink?: string;
+  orcidLink?: string;
 }
 
 export interface ClinicalService {

@@ -4,7 +4,7 @@ export const EXPERTS: ExpertProfile[] = [
   {
     id: 'dr-richa',
     name: 'Dr. Richa Priyamvada',
-    title: 'Founder & Director • Consultant Clinical Psychologist',
+    title: 'Founder • Consultant Clinical Psychologist',
     image: 'https://themindcushion.in/wp-content/uploads/2023/03/DrRicha-1-e1683646532796.jpeg',
     regNo: 'RCI CRR No. A28396',
     experience: '15+ Years of Clinical and Research Experience',
@@ -27,23 +27,14 @@ export const EXPERTS: ExpertProfile[] = [
       'Outstanding Contribution to Community Mental Health, Bhopal, 2021',
       'Young Scientist Fellowship, Department of Science & Technology (DST)'
     ],
-    publications: [
-      {
-        title: 'Cognitive Deficits and Neurorehabilitation Pathways in Traumatic Brain Injury',
-        journal: 'Indian Journal of Clinical Psychology',
-        year: '2020'
-      },
-      {
-        title: 'Efficacy of Biofeedback in Management of Generalized Anxiety Disorders',
-        journal: 'Journal of Association of Clinical Psychologists',
-        year: '2018'
-      }
-    ],
+    publications: [],
     memberships: [
       'Rehabilitation Council of India (RCI) Registered Professional',
       'Life Member, Indian Association of Clinical Psychologists (IACP)',
       'Associate Member, National Academy of Psychology (NAOP)'
-    ]
+    ],
+    scholarLink: 'https://scholar.google.com/scholar?q=Richa+Priyamvada',
+    orcidLink: 'https://orcid.org/0009-0004-4282-3344'
   },
   {
     id: 'miss-soumya',
@@ -51,7 +42,7 @@ export const EXPERTS: ExpertProfile[] = [
     title: 'Consultant Clinical Psychologist & Psychotherapist',
     image: 'https://themindcushion.in/wp-content/uploads/2023/03/MsSoumya.jpeg',
     regNo: 'RCI CRR No. A113226',
-    experience: '6+ Years of Dedicated Clinical Practice',
+    experience: '1+ Years of Dedicated Clinical Practice',
     qualifications: [
       { degree: 'M.Phil. in Clinical Psychology (with Distinction)', institution: 'Institute of Mental Health and Hospital (erstwhile Agra Mental Hospital), Agra', year: '2021' },
       { degree: 'M.A. in Clinical Psychology (Gold Medalist)', institution: 'Jagran Lakecity University, Bhopal', year: '2019' },

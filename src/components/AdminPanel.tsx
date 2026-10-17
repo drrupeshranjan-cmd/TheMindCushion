@@ -100,9 +100,48 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
+  const parseTimeStringToMinutes = (timeStr: string): number => {
+    const clean = timeStr.trim().toUpperCase();
+    const match = clean.match(/(\d+)(?::(\d+))?\s*(AM|PM)?/);
+    if (!match) return 0;
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2] ? parseInt(match[2], 10) : 0;
+    const period = match[3];
+
+    if (period === 'PM' && hours !== 12) {
+      hours += 12;
+    } else if (period === 'AM' && hours === 12) {
+      hours = 0;
+    }
+    return hours * 60 + minutes;
+  };
+
+  const checkSlotDurationAtLeast60Min = (rangeStr: string): boolean => {
+    try {
+      const rangeParts = rangeStr.split('-');
+      if (rangeParts.length !== 2) return true; // fallback
+      const startMinutes = parseTimeStringToMinutes(rangeParts[0]);
+      const endMinutes = parseTimeStringToMinutes(rangeParts[1]);
+      if (startMinutes <= 0 || endMinutes <= 0) return true; // fallback
+      
+      let diff = endMinutes - startMinutes;
+      if (diff < 0) {
+        diff += 24 * 60; // spans midnight
+      }
+      return diff >= 60;
+    } catch (e) {
+      return true; // fallback
+    }
+  };
+
   const handleAddSlot = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSlotTime.trim()) return;
+
+    if (!checkSlotDurationAtLeast60Min(newSlotTime)) {
+      alert("Invalid Slot Duration: Each appointment slot must be at least 60 minutes in duration (e.g., 10:00 AM - 11:00 AM).");
+      return;
+    }
 
     const newSlotObj: AvailableTimeSlot = {
       id: `slot-${Date.now()}`,
@@ -185,37 +224,115 @@ export const AdminPanel: React.FC = () => {
     <div className="py-12 px-6 md:px-12 max-w-7xl mx-auto font-sans">
       
       {!isLoggedIn ? (
-        // Login panel
-        <div className="max-w-md mx-auto bg-white border border-brand-sage/40 rounded-3xl p-8 shadow-xl space-y-6 mt-12">
-          <div className="text-center space-y-2">
-            <span className="text-[10px] uppercase font-bold text-brand-gold tracking-widest font-mono">Administration Hub</span>
-            <h1 className="font-serif-title text-3xl font-bold text-brand-teal">TMC Command Center</h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Secure administrator access. Authorize database modifications, audit clinic financial logs, and update SEO tags.
-            </p>
+        // Premium split-screen administrator panel
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch max-w-6xl mx-auto bg-white border border-brand-sage/20 rounded-[36px] overflow-hidden shadow-[0_15px_40px_-5px_rgba(45,55,72,0.06)] min-h-[580px] mt-6">
+          
+          {/* Operations Branding Column */}
+          <div className="lg:col-span-5 bg-gradient-to-b from-teal-950 via-slate-900 to-black p-8 sm:p-12 text-white flex flex-col justify-between relative overflow-hidden">
+            {/* Grid pattern overlays */}
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:32px_32px]"></div>
+            <div className="absolute -top-12 -right-12 w-64 h-64 rounded-full bg-brand-gold/10 blur-3xl"></div>
+            
+            <div className="relative z-10 space-y-12">
+              <div className="space-y-4">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-brand-gold bg-white/5 px-3.5 py-1.5 rounded-full border border-white/5 inline-block font-mono">
+                  TMC Operational Console
+                </span>
+                <h2 className="font-serif-title text-3xl sm:text-4xl font-bold leading-tight tracking-tight text-brand-cream">
+                  Operations <br />
+                  <span className="text-brand-gold italic">Command Center</span>
+                </h2>
+                <div className="w-12 h-[1.5px] bg-brand-gold"></div>
+                <p className="text-xs sm:text-sm text-brand-cream/70 font-light leading-relaxed">
+                  Secure access control system. Authorize clinical database changes, modify therapist slot schedules, publish clinical notes, and manage search indexing.
+                </p>
+              </div>
+
+              {/* Console utilities */}
+              <div className="space-y-6">
+                {[
+                  {
+                    title: "Medical CMS Engine",
+                    desc: "Draft, edit, and publish clinical research articles, blog posts, and specialized clinic offerings.",
+                    icon: Database
+                  },
+                  {
+                    title: "Scheduling Engine",
+                    desc: "Inject, delete, or flag available calendar slots and session modes for Dr. Richa and Miss Soumya.",
+                    icon: Calendar
+                  },
+                  {
+                    title: "Financial Audited Ledger",
+                    desc: "Review daily receipts, dynamic booking transactions, and cumulative patient counts.",
+                    icon: DollarSign
+                  }
+                ].map((item, idx) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={idx} className="flex gap-4 items-start">
+                      <div className="p-2.5 bg-white/5 border border-white/5 text-brand-gold rounded-xl shrink-0">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-semibold text-xs text-white tracking-wide">{item.title}</h4>
+                        <p className="text-[11px] text-brand-cream/60 leading-relaxed font-light">{item.desc}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="relative z-10 pt-8 border-t border-white/5 mt-8 flex justify-between items-center text-[9px] font-mono font-bold tracking-widest text-slate-400 uppercase">
+              <span>ADMIN V1.4.2</span>
+              <span>SECURE ACCESS</span>
+            </div>
           </div>
 
-          <form onSubmit={handleLoginSubmit} className="space-y-4 text-xs">
-            <div>
-              <label className="block text-slate-600 font-bold mb-1">Access Password</label>
-              <input
-                type="password"
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                required
-                className="w-full p-2.5 border border-brand-sage rounded-lg focus:outline-brand-teal"
-              />
+          {/* Verification Form Column */}
+          <div className="lg:col-span-7 p-8 sm:p-12 md:p-16 flex flex-col justify-center bg-brand-cream/10 space-y-8">
+            <div className="space-y-3">
+              <span className="text-xs uppercase font-extrabold text-brand-gold tracking-widest font-mono block">Access Verification</span>
+              <h1 className="font-serif-title text-2xl sm:text-3xl font-bold text-brand-teal">System Authentication</h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-light leading-relaxed">
+                Please enter the master administrator passcode. Unauthorized access attempts are strictly logged under security protocols.
+              </p>
             </div>
-            <button
-              type="submit"
-              className="w-full bg-brand-teal text-white py-3 rounded-xl font-bold hover:bg-brand-teal/95 transition-colors uppercase tracking-wider cursor-pointer"
-            >
-              Verify Admin Access
-            </button>
-          </form>
 
-          <div className="text-center text-[10px] text-slate-400 flex items-center justify-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-brand-gold" /> Strict Role-Based Cryptographic Access Controls
+            {/* Sandbox details */}
+            <div className="bg-amber-500/5 border border-amber-500/10 p-4.5 rounded-2xl text-xs text-amber-800 leading-relaxed">
+              <div className="flex items-center gap-2 mb-1.5">
+                <ShieldCheck className="w-4 h-4 text-brand-gold shrink-0" />
+                <span className="font-bold tracking-wide uppercase">Operational Demo Credentials</span>
+              </div>
+              <p className="font-light">
+                Passcode: <code className="bg-white/80 px-2 py-0.5 rounded font-mono font-bold border border-amber-500/10 text-brand-teal">secure</code>
+              </p>
+            </div>
+
+            <form onSubmit={handleLoginSubmit} className="space-y-5 text-xs sm:text-sm">
+              <div className="space-y-1.5">
+                <label className="block text-slate-700 font-semibold uppercase tracking-wider text-[10px] font-mono">Console Access Password</label>
+                <input
+                  type="password"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  required
+                  className="w-full p-3 border border-slate-200 focus:border-brand-teal focus:ring-1 focus:ring-brand-teal rounded-xl outline-hidden bg-white text-sm transition-all shadow-xs"
+                  placeholder="Enter administrator passcode"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full bg-brand-teal hover:bg-brand-teal/95 active:scale-[0.99] text-white py-3.5 sm:py-4 rounded-xl font-bold transition-all duration-200 uppercase tracking-widest text-xs sm:text-sm cursor-pointer shadow-md hover:shadow-lg mt-2 border border-brand-teal/10"
+              >
+                Verify Passcode & Enter
+              </button>
+            </form>
+
+            <div className="text-center text-[10px] sm:text-xs text-slate-500 flex items-center justify-center gap-2 pt-6 border-t border-slate-100">
+              <ShieldCheck className="w-5 h-5 text-brand-gold shrink-0" /> Encryption Level: TLS 1.3 | SHA-256 Enabled
+            </div>
           </div>
         </div>
       ) : (
@@ -715,7 +832,7 @@ export const AdminPanel: React.FC = () => {
                         type="text"
                         value={newSlotTime}
                         onChange={(e) => setNewSlotTime(e.target.value)}
-                        placeholder="e.g., 10:00 AM - 10:45 AM"
+                        placeholder="e.g., 10:00 AM - 11:00 AM (at least 60 min)"
                         required
                         className="w-full border border-brand-sage p-2.5 rounded-xl focus:outline-brand-teal font-mono"
                       />

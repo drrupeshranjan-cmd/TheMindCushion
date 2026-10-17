@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { EXPERTS } from '../data';
-import { GraduationCap, Award, BookOpen, User, Briefcase, FileText, Calendar } from 'lucide-react';
+import { GraduationCap, Award, BookOpen, User, Briefcase, FileText, Calendar, ArrowRight } from 'lucide-react';
 
 interface TeamViewProps {
   onBookAppointment: (expertId: string) => void;
@@ -136,21 +136,66 @@ export const TeamView: React.FC<TeamViewProps> = ({ onBookAppointment, selectedE
                 </div>
               </div>
 
-              {/* Research Publications */}
-              <div className="space-y-3">
-                <h3 className="font-serif-title text-xl font-bold text-brand-teal flex items-center gap-1">
-                  <BookOpen className="w-5 h-5 text-brand-gold" /> Select Publications & Scholarly Papers
-                </h3>
-                <div className="space-y-3">
-                  {expert.publications.map((p, idx) => (
-                    <div key={idx} className="border border-brand-sage/10 p-4 rounded-xl hover:bg-slate-50 transition-colors">
-                      <span className="text-[9px] font-bold text-brand-gold uppercase tracking-wider font-mono">Published • {p.year}</span>
-                      <h4 className="font-semibold text-xs text-brand-teal mt-0.5">"{p.title}"</h4>
-                      <p className="text-[10px] text-slate-500 italic mt-0.5">Indexed in {p.journal}</p>
-                    </div>
-                  ))}
+              {/* Research Publications & Profiles */}
+              {(expert.publications.length > 0 || expert.scholarLink || expert.orcidLink) && (
+                <div className="space-y-4">
+                  <h3 className="font-serif-title text-xl font-bold text-brand-teal flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-brand-gold" />
+                    {expert.publications.length > 0 ? "Select Publications & Scholarly Papers" : "Research Publications & Academic Profiles"}
+                  </h3>
+                  
+                  <div className="space-y-4">
+                    {expert.publications.length > 0 && (
+                      <div className="space-y-3">
+                        {expert.publications.map((p, idx) => (
+                          <div key={idx} className="border border-brand-sage/10 p-4 rounded-xl hover:bg-slate-50 transition-colors">
+                            <span className="text-[9px] font-bold text-brand-gold uppercase tracking-wider font-mono">Published • {p.year}</span>
+                            <h4 className="font-semibold text-xs text-brand-teal mt-0.5">"{p.title}"</h4>
+                            <p className="text-[10px] text-slate-500 italic mt-0.5">Indexed in {p.journal}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Academic Verification Profiles */}
+                    {(expert.scholarLink || expert.orcidLink) && (
+                      <div className="bg-brand-cream/30 border border-brand-sage/20 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 mt-2">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 bg-brand-gold rounded-full animate-pulse shrink-0"></span>
+                            <h4 className="font-sans font-bold text-slate-800 text-xs">Verify Clinical & Academic Certifications live</h4>
+                          </div>
+                          <p className="text-[11px] text-slate-500 font-sans leading-relaxed">
+                            Review indexed research, publication metrics, citations, and full-text clinical database records.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-3 shrink-0">
+                          {expert.scholarLink && (
+                            <a 
+                              href={expert.scholarLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-4 rounded-xl text-[10px] uppercase tracking-wider transition-colors shadow-sm cursor-pointer font-mono"
+                            >
+                              <BookOpen className="w-3.5 h-3.5 text-sky-250" /> Scholar Profile
+                            </a>
+                          )}
+                          {expert.orcidLink && (
+                            <a 
+                              href={expert.orcidLink}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center justify-center gap-2 bg-[#A6CE39] hover:bg-[#92b72f] text-white font-bold py-2.5 px-4.5 rounded-xl text-[10px] uppercase tracking-wider transition-colors shadow-sm cursor-pointer font-mono"
+                            >
+                              <span className="w-4 h-4 bg-white text-[#A6CE39] rounded-full inline-flex items-center justify-center text-[9px] font-serif font-black select-none leading-none shadow-sm mr-0.5">iD</span> ORCID Record
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
           </div>

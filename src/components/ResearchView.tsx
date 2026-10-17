@@ -61,10 +61,10 @@ export const ResearchView: React.FC = () => {
           {/* Quick apply */}
           <div className="bg-brand-teal/5 border border-brand-teal/20 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
             <p className="text-xs text-slate-600 leading-relaxed max-w-md">
-              Are you interested in enrolling in our next Academic Cohort? Applications are reviewed by our Director, Dr. Richa Priyamvada.
+              Are you interested in enrolling in our next Academic Cohort? Applications are reviewed by Dr. Richa Priyamvada.
             </p>
             <a
-              href="mailto:info.tmcbhopal@gmail.com?subject=Inquiry regarding Academic Internship"
+              href="mailto:infothemindcushion@gmail.com?subject=Inquiry regarding Academic Internship"
               className="bg-brand-teal hover:bg-brand-teal/95 text-white py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               Request Syllabus <ArrowRight className="w-4 h-4 text-brand-gold" />
